@@ -2,13 +2,44 @@
 
 Regression tests for robot policies in simulation. Run two configurations on the same seeds, change one condition at a time, and replay the failures.
 
-In the sweep below, shortening the action chunk from 50 to 25 steps looked harmless with the camera in its usual position. Rotate it by one degree and success fell from **90% to 50%** on the same 50 seeds.
+[Watch two runs side by side](https://rajthaker.com/shakedown/) · [Check all 50 seeds](results/camera-pan-seeds.csv) · [Run a suite](#quick-start-the-command-line-tool)
+
+The robot has to pass a red cube from one gripper to the other. With the original camera, it succeeded **37/50** times when it replanned every 50 steps and **40/50** when it replanned every 25. After a one-degree camera pan, those counts were **45/50** and **25/50**.
 
 ![Shakedown's comparison view. A one-degree camera pan exposes a 40-point drop in success for shorter action chunks.](results/transfer-cube-matrix.png)
 
 The [comparison view](apps/web/src/components/matrix/matrix.tsx) shows 3,800 MuJoCo episodes across 19 conditions and four ways of running the same ACT checkpoint. Select a cell in the dashboard to inspect the paired comparison and see which seeds failed.
 
-[Run a suite](#quick-start-the-command-line-tool) · [Inspect the runs](results/runs/) · [Start the dashboard](#quick-start-the-dashboard)
+[Inspect the runs](results/runs/) · [Start the dashboard](#quick-start-the-dashboard)
+
+## Camera pan test
+
+I ran both settings from the same 50 initial states on the ALOHA transfer-cube task in MuJoCo. The policy weights stayed fixed. The [demo](https://rajthaker.com/shakedown/) shows seed 1003 with the camera panned. I reran both configurations for the recording and checked the results against the saved traces.
+
+| Camera | Both transfer | Only 50 steps | Only 25 steps | Both miss |
+| --- | ---: | ---: | ---: | ---: |
+| [Original](scenarios/aloha-transfer-cube/00-nominal.yaml) | 32 | 5 | 8 | 5 |
+| [One-degree pan](scenarios/aloha-transfer-cube/20-camera-pan.yaml) | 25 | 20 | 0 | 5 |
+
+Recompute these counts and the two clip durations from the [per-seed CSV](results/camera-pan-seeds.csv) with Python 3.10+. No GPU or model download is needed.
+
+```sh
+python3 scripts/check-camera-pan.py
+```
+
+The CSV contains one row per seed. Each outcome is 1 for a successful transfer or 0 for a miss. Step counts are at 50 Hz. To repeat the simulations after [installing the CLI](#quick-start-the-command-line-tool), run the two camera configurations with the same checkpoint.
+
+```sh
+for chunk in 50 25; do
+  for scenario in 00-nominal 20-camera-pan; do
+    engine/.venv/bin/shakedown run "scenarios/aloha-transfer-cube/$scenario.yaml" \
+      --policy "lerobot:lerobot/act_aloha_sim_transfer_cube_human?n_action_steps=$chunk" \
+      --label "act-$chunk-$scenario"
+  done
+done
+```
+
+The pan suite also runs two and four degrees. This table uses only the one-degree condition. The original runs used Apple MPS. Hardware and software differences can change individual outcomes.
 
 ## What happens when actions arrive late?
 
