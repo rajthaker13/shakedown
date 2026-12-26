@@ -1,15 +1,16 @@
 # Shakedown
 
-Regression testing for learned robot policies.
+Regression tests for robot policies in simulation. Run two configurations on the same seeds, change one condition at a time, and replay the failures.
 
-Shakedown runs a policy checkpoint through a suite of seeded scenarios in
-simulation (dimmed lights, a knocked camera, clutter, sensor noise, latency)
-and reports, per condition, whether it passes, with a 95% interval, a paired
-statistical comparison against a baseline checkpoint, and a replay of every
-failure. It tests the runtime settings a checkpoint ships with, not only its
-weights.
+In the sweep below, shortening the action chunk from 50 to 25 steps looked harmless with the camera in its usual position. Rotate it by one degree and success fell from **90% to 50%** on the same 50 seeds.
 
-## Result: one runtime setting decides whether a policy survives delay
+![Shakedown's comparison view. A one-degree camera pan exposes a 40-point drop in success for shorter action chunks.](results/transfer-cube-matrix.png)
+
+The [comparison view](apps/web/src/components/matrix/matrix.tsx) shows 3,800 MuJoCo episodes across 19 conditions and four ways of running the same ACT checkpoint. Select a cell in the dashboard to inspect the paired comparison and see which seeds failed.
+
+[Run a suite](#quick-start-the-command-line-tool) · [Inspect the runs](results/runs/) · [Start the dashboard](#quick-start-the-dashboard)
+
+## What happens when actions arrive late?
 
 ![Success rate against control delay, with and without skipping stale actions](results/latency-skip-stale.svg)
 
@@ -21,7 +22,13 @@ they arrive (`latency_compensation=auto`) brings it to 40 of 50 (80%,
 67–89%). The weights are the same; only a runtime setting changes. With no
 delay, every configuration scores 70–78%.
 
-Success over 50 seeded episodes per cell (seed 1000; one control step is 20 ms):
+Rebuild the [summary](results/latency-skip-stale.json) from the [six saved runs](results/runs/latency/) with Python 3.10 or later. This step needs no GPU or model download.
+
+```sh
+python3 scripts/build-latency-results.py --no-chart
+```
+
+Each cell below covers 50 seeded episodes starting at seed 1000. One control step takes 20 ms.
 
 | Delay | 50-step chunks | + skip stale | 25-step chunks | + skip stale | 100-step chunks | + skip stale |
 |---|---|---|---|---|---|---|
