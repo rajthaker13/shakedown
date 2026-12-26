@@ -4,9 +4,11 @@ Regression tests for robot policies in simulation. Run two configurations on the
 
 [Watch two runs side by side](https://rajthaker.com/shakedown/) · [Check all 50 seeds](results/camera-pan-seeds.csv) · [Run a suite](#quick-start-the-command-line-tool)
 
-The robot has to pass a red cube from one gripper to the other. With the original camera, it succeeded **37/50** times when it replanned every 50 steps and **40/50** when it replanned every 25. After a one-degree camera pan, those counts were **45/50** and **25/50**.
+The robot has to pass a red cube from one gripper to the other. I varied how long it followed each plan before asking the policy for another. With the original camera, the two settings finished three transfers apart. The longer plan completed more transfers at every camera angle I tried after panning.
 
-![Shakedown's comparison view. A one-degree camera pan exposes a 40-point drop in success for shorter action chunks.](results/transfer-cube-matrix.png)
+Across the three pans, the robot completed **132 of 150 transfers** when replanning every 50 steps and **97 of 150** when replanning every 25. Each angle used the same 50 starting states. [Compare all four views](https://rajthaker.com/shakedown/#angles).
+
+![Shakedown's comparison view. With the one-degree pan, a 40 percentage point gap separates the 50-step and 25-step settings.](results/transfer-cube-matrix.png)
 
 The [comparison view](apps/web/src/components/matrix/matrix.tsx) shows 3,800 MuJoCo episodes across 19 conditions and four ways of running the same ACT checkpoint. Select a cell in the dashboard to inspect the paired comparison and see which seeds failed.
 
@@ -20,8 +22,10 @@ I ran both settings from the same 50 initial states on the ALOHA transfer-cube t
 | --- | ---: | ---: | ---: | ---: |
 | [Original](scenarios/aloha-transfer-cube/00-nominal.yaml) | 32 | 5 | 8 | 5 |
 | [One-degree pan](scenarios/aloha-transfer-cube/20-camera-pan.yaml) | 25 | 20 | 0 | 5 |
+| Two-degree pan | 34 | 11 | 3 | 2 |
+| Four-degree pan | 32 | 10 | 3 | 5 |
 
-Recompute these counts and the two clip durations from the [per-seed CSV](results/camera-pan-seeds.csv) with Python 3.10+. No GPU or model download is needed.
+Recompute these counts from the [saved outcomes](apps/web/src/lib/demo-matrix.json) with Python 3.10+. The script also checks the original and one-degree outcomes against the [per-seed CSV](results/camera-pan-seeds.csv) and prints the two clip durations. No GPU or model download is needed.
 
 ```sh
 python3 scripts/check-camera-pan.py
@@ -42,7 +46,7 @@ done
 
 With the 50-step run as the baseline, `Broke` counts seeds where only the 50-step run succeeded and `Fixed` counts seeds where only the 25-step run succeeded. The one-degree pan gave 20 and 0, respectively. `compare` exits with status 1 when it flags a regression.
 
-The pan suite also runs two and four degrees. This table uses only the one-degree condition. The original runs used Apple MPS. Hardware and software differences can change individual outcomes.
+The one-degree pan produced the largest gap. At two and four degrees, the longer plan completed eight and seven more transfers, respectively. These results cover one checkpoint on one task. The original runs used Apple MPS. Hardware and software differences can change individual outcomes.
 
 ## What happens when actions arrive late?
 
