@@ -10,7 +10,7 @@ The robot has to pass a red cube from one gripper to the other. With the origina
 
 The [comparison view](apps/web/src/components/matrix/matrix.tsx) shows 3,800 MuJoCo episodes across 19 conditions and four ways of running the same ACT checkpoint. Select a cell in the dashboard to inspect the paired comparison and see which seeds failed.
 
-[Inspect the runs](results/runs/) · [Start the dashboard](#quick-start-the-dashboard)
+[Inspect all 3,800 outcomes](apps/web/src/lib/demo-matrix.json) · [Start the dashboard](#quick-start-the-dashboard)
 
 ## Camera pan test
 
@@ -30,14 +30,17 @@ python3 scripts/check-camera-pan.py
 The CSV contains one row per seed. Each outcome is 1 for a successful transfer or 0 for a miss. Step counts are at 50 Hz. To repeat the simulations after [installing the CLI](#quick-start-the-command-line-tool), run the two camera configurations with the same checkpoint.
 
 ```sh
-for chunk in 50 25; do
-  for scenario in 00-nominal 20-camera-pan; do
+for scenario in 00-nominal 20-camera-pan; do
+  for chunk in 50 25; do
     engine/.venv/bin/shakedown run "scenarios/aloha-transfer-cube/$scenario.yaml" \
       --policy "lerobot:lerobot/act_aloha_sim_transfer_cube_human?n_action_steps=$chunk" \
-      --label "act-$chunk-$scenario"
+      --label "act-$chunk-$scenario" --out "runs/act-$chunk-$scenario"
   done
+  engine/.venv/bin/shakedown compare "runs/act-50-$scenario" "runs/act-25-$scenario"
 done
 ```
+
+With the 50-step run as the baseline, `Broke` counts seeds where only the 50-step run succeeded and `Fixed` counts seeds where only the 25-step run succeeded. The one-degree pan gave 20 and 0, respectively. `compare` exits with status 1 when it flags a regression.
 
 The pan suite also runs two and four degrees. This table uses only the one-degree condition. The original runs used Apple MPS. Hardware and software differences can change individual outcomes.
 
@@ -45,13 +48,12 @@ The pan suite also runs two and four degrees. This table uses only the one-degre
 
 ![Success rate against control delay, with and without skipping stale actions](results/latency-skip-stale.svg)
 
-When each action reaches the robot 200 ms late, the public ACT policy for
-ALOHA transfer-cube (`lerobot/act_aloha_sim_transfer_cube_human`, 50-step
-action chunks) succeeds in 12 of 50 seeded episodes (24%, 95% interval
-14–37%). Dropping the actions in each new chunk that are already stale when
-they arrive (`latency_compensation=auto`) brings it to 40 of 50 (80%,
-67–89%). The weights are the same; only a runtime setting changes. With no
-delay, every configuration scores 70–78%.
+With a simulated delay of 200 ms, the public ACT policy for ALOHA
+transfer-cube (`lerobot/act_aloha_sim_transfer_cube_human`, 50-step chunks)
+succeeded in 12 of 50 seeded episodes (24%, 95% interval 14–37%). Skipping
+the first 10 actions of each new chunk (`latency_compensation=auto`) raised
+that to 40 of 50 (80%, 67–89%) with the same weights. With no delay, every
+configuration scored 70–78%.
 
 Rebuild the [summary](results/latency-skip-stale.json) from the [six saved runs](results/runs/latency/) with Python 3.10 or later. This step needs no GPU or model download.
 
@@ -83,10 +85,11 @@ The runs were made on 28 September 2026 on Modal (Linux, CUDA) with the
 [`results/latency-skip-stale.json`](results/latency-skip-stale.json). It and
 the chart are built by `scripts/build-latency-results.py` from the six runs in
 [`results/runs/latency/`](results/runs/latency/), which hold every episode's
-outcome (videos and traces are not included). To reproduce one column:
+outcome (videos and traces are not included). This command runs the 50-step
+configuration with compensation.
 
 ```sh
-shakedown run scenarios/aloha-latency \
+engine/.venv/bin/shakedown run scenarios/aloha-latency \
   --policy "lerobot:lerobot/act_aloha_sim_transfer_cube_human?n_action_steps=50&latency_compensation=auto" \
   --label n50-comp --episodes 50
 ```
@@ -106,6 +109,9 @@ shakedown run scenarios/aloha-latency \
   simulated delay of each condition. That delay is fixed for the whole
   episode, with no jitter. On a real robot the delay has to be measured, and
   it varies.
+- **The first command takes effect immediately.** The [simulator](engine/src/shakedown/perturbations/io.py)
+  holds it while the delay queue fills. At 200 ms, the [compensated policy](engine/src/shakedown/policies/lerobot.py)
+  starts with action 11 of the first plan. Without compensation it starts with action 1.
 - **Hardware.** The cloud runs used Modal workers with T4 GPUs, the GPU set in
   `cloud/modal_app.py`. The result files record the device only as `cuda`.
 
